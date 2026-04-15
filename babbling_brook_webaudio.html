@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Babbling Brook — WebAudio</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --lime: #c6f84e;
+        --lime-soft: #d8fb6e;
+        --page-bg: #1a1a1a;
+        --card-bg: #242424;
+        --card-dark: #1f1f1f;
+        --text: #ffffff;
+        --text-muted: #b8b8b8;
+        --pill-border: #3a3a3a;
+        --shadow-glow: 0 0 80px rgba(198, 248, 78, 0.35);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        background: var(--page-bg);
+        font-family: "Archivo", sans-serif;
+        color: var(--text);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 40px 32px;
+      }
+      .frame {
+        background: var(--card-bg);
+        border-radius: 28px;
+        padding: 32px 48px 40px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .brook-hero {
+        text-align: center;
+        padding: 48px 20px 28px;
+        position: relative;
+      }
+      .brook-title {
+        font-family: "Archivo", sans-serif;
+        font-weight: 800;
+        font-size: clamp(32px, 5vw, 52px);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+        margin: 0;
+      }
+      .brook-title .lime {
+        color: var(--lime);
+      }
+      .brook-sub {
+        font-family: "Inter", sans-serif;
+        font-size: 16px;
+        color: var(--text-muted);
+        margin: 18px auto 0;
+        max-width: 520px;
+        line-height: 1.45;
+      }
+
+      .brook-body {
+        margin-top: 8px;
+      }
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        margin: 28px 0 32px;
+      }
+      .play-btn {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        border: none;
+        background: var(--lime);
+        color: #0a0a0a;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+        box-shadow:
+          var(--shadow-glow),
+          inset 0 0 0 2px rgba(255, 255, 255, 0.2),
+          0 0 0 6px rgba(198, 248, 78, 0.12);
+      }
+      .play-btn:hover {
+        transform: scale(1.05);
+      }
+      .play-btn svg {
+        width: 22px;
+        height: 22px;
+        fill: currentColor;
+      }
+      .status {
+        font-family: "Inter", sans-serif;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .params {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px 24px;
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      @media (max-width: 640px) {
+        .params {
+          grid-template-columns: 1fr;
+        }
+      }
+      .param-row {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .param-label {
+        font-family: "Inter", sans-serif;
+        font-size: 13px;
+        color: var(--text-muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .param-val {
+        font-weight: 600;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--card-dark);
+        border: 1px solid var(--pill-border);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--lime);
+        border: 2px solid #0a0a0a;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+        margin-top: -7px;
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--lime);
+        border: 2px solid #0a0a0a;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 8px;
+        border-radius: 999px;
+      }
+      input[type="range"]::-moz-range-track {
+        height: 8px;
+        border-radius: 999px;
+        background: transparent;
+      }
+
+      .viz {
+        margin: 36px auto 0;
+        max-width: 720px;
+        height: 96px;
+        position: relative;
+      }
+      .viz canvas {
+        width: 100%;
+        height: 96px;
+        display: block;
+        border-radius: 22px;
+        border: 1px solid var(--pill-border);
+        background: var(--card-dark);
+      }
+
+      .chain-wrap {
+        margin-top: 32px;
+        padding: 24px 28px;
+        border-radius: 22px;
+        background: var(--card-dark);
+        border: 1px solid var(--pill-border);
+        max-width: 720px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+      .chain-label {
+        font-family: "Inter", sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        margin-bottom: 14px;
+      }
+      .chain {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-family: "Inter", sans-serif;
+        font-size: 12px;
+      }
+      .node {
+        background: rgba(198, 248, 78, 0.12);
+        border: 1px solid rgba(198, 248, 78, 0.45);
+        border-radius: 999px;
+        padding: 6px 14px;
+        color: var(--lime-soft);
+        white-space: nowrap;
+      }
+      .node.mod {
+        color: #ffd4a8;
+        border-color: rgba(255, 155, 61, 0.55);
+        background: rgba(255, 155, 61, 0.12);
+      }
+      .arrow {
+        color: var(--text-muted);
+        font-size: 13px;
+        user-select: none;
+      }
+
+      .chain-notes {
+        margin-top: 20px;
+        padding-top: 20px;
+        border-top: 1px solid var(--pill-border);
+        font-family: "Inter", sans-serif;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--text-muted);
+      }
+      .chain-notes h3 {
+        font-family: "Inter", sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text);
+        margin: 0 0 10px;
+      }
+      .chain-notes p {
+        margin: 0 0 14px;
+      }
+      .chain-notes p:last-child {
+        margin-bottom: 0;
+      }
+      .chain-notes strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .chain-notes code {
+        font-family: ui-monospace, "Cascadia Code", monospace;
+        font-size: 12px;
+        color: var(--lime-soft);
+        background: rgba(198, 248, 78, 0.08);
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+
+      .deco {
+        position: absolute;
+        pointer-events: none;
+        z-index: 0;
+        color: var(--lime);
+        opacity: 0.35;
+        font-size: 48px;
+      }
+      .deco.a {
+        top: 100px;
+        left: 8%;
+        transform: rotate(-12deg);
+      }
+      .deco.b {
+        bottom: 120px;
+        right: 10%;
+        transform: rotate(10deg);
+      }
+
+      @media (max-width: 900px) {
+        .frame {
+          padding: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="frame">
+        <div class="brook-hero">
+          <span class="deco a">✦</span>
+          <span class="deco b">✦</span>
+          <h1 class="brook-title">
+            Computational <span class="lime">Sound</span>
+          </h1>
+          <p class="brook-sub">
+            Tien Nguyen (tn2510) & Andrew Bonilla (acb2319)
+          </p>
+        </div>
+
+        <div class="brook-body">
+          <div class="controls">
+            <button
+              type="button"
+              class="play-btn"
+              id="playBtn"
+              onclick="toggle()"
+              aria-label="Play or pause"
+            >
+              <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+            <span class="status" id="status">Paused</span>
+          </div>
+
+          <div class="params">
+            <div class="param-row">
+              <label class="param-label"
+                >LPF audio cutoff
+                <span class="param-val" id="lpf1Val">400 Hz</span></label
+              >
+              <input
+                type="range"
+                min="100"
+                max="1200"
+                step="10"
+                value="400"
+                id="lpf1"
+                oninput="updateLpf1(this.value)"
+              />
+            </div>
+            <div class="param-row">
+              <label class="param-label"
+                >LPF modulator cutoff
+                <span class="param-val" id="lpf2Val">14 Hz</span></label
+              >
+              <input
+                type="range"
+                min="1"
+                max="80"
+                step="1"
+                value="14"
+                id="lpf2"
+                oninput="updateLpf2(this.value)"
+              />
+            </div>
+            <div class="param-row">
+              <label class="param-label"
+                >RHPF base frequency
+                <span class="param-val" id="rhpfVal">500 Hz</span></label
+              >
+              <input
+                type="range"
+                min="100"
+                max="1400"
+                step="10"
+                value="500"
+                id="rhpfFreq"
+                oninput="updateRhpf(this.value)"
+              />
+            </div>
+            <div class="param-row">
+              <label class="param-label"
+                >RHPF Q (resonance)
+                <span class="param-val" id="qVal">33.3</span></label
+              >
+              <input
+                type="range"
+                min="5"
+                max="80"
+                step="0.5"
+                value="33.3"
+                id="qParam"
+                oninput="updateQ(this.value)"
+              />
+            </div>
+          </div>
+
+          <div class="viz"><canvas id="scope"></canvas></div>
+
+          <div class="chain-wrap">
+            <p class="chain-label">Signal chain</p>
+            <div class="chain">
+              <span class="node signal">BrownNoise 1</span>
+              <span class="arrow">→</span>
+              <span class="node signal">LPF 400 Hz</span>
+              <span class="arrow">→</span>
+              <span class="node signal">RHPF 500±400 Hz, Q=33</span>
+              <span class="arrow">→</span>
+              <span class="node signal">Gain 0.1</span>
+              <br style="flex-basis: 100%" />
+              <span class="node mod">BrownNoise 2</span>
+              <span class="arrow">→</span>
+              <span class="node mod">LPF 14 Hz</span>
+              <span class="arrow">→</span>
+              <span class="node mod">Gain ×400 → RHPF.frequency</span>
+            </div>
+            <div class="chain-notes">
+              <h3>How the two paths work</h3>
+              <p>
+                The signal chain has <strong>two parallel paths</strong>. The
+                <strong>audio path</strong> is
+                <code
+                  >BrownNoise1 → LPF(400 Hz) → RHPF → Gain(0.1) → output</code
+                >. The first brown noise is filtered down to 400 Hz to smooth
+                it, then fed into a resonant high-pass filter. The LPF argument
+                400 is the cutoff frequency in Hz. The RHPF arguments are
+                <code>(input, frequency, rq, mul)</code> in SuperCollider terms.
+                <code>rq</code> is the reciprocal of Q, so
+                <code>rq = 0.03 → Q ≈ 33.3</code>, meaning very sharp resonance
+                that produces the &ldquo;bubble&rdquo; character.
+              </p>
+              <p>
+                The <strong>modulation path</strong> is
+                <code
+                  >BrownNoise2 → LPF(14 Hz) → Gain(×400) → RHPF.frequency</code
+                >. The second noise source, slowed to a glacial 14 Hz wobble,
+                becomes a control signal. Scaling it by 400 and offsetting by
+                500 (the RHPF base frequency) gives a slowly drifting cutoff
+                between roughly 100–900 Hz. This is the burbling quality. In Web
+                Audio, you achieve <code>signal × 400 + 500</code> by connecting
+                a <code>GainNode(400)</code> into the
+                <code>rhpf.frequency</code> <code>AudioParam</code>, while the
+                base value of that param is set to 500. Web Audio adds the
+                modulator to the base value automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let ctx,
+        playing = false;
+      let noise1,
+        noise2,
+        lpf1Node,
+        lpf2Node,
+        rhpfNode,
+        modGain,
+        outGain,
+        analyser,
+        rafId;
+
+      function scopeStrokeColor() {
+        const lime =
+          getComputedStyle(document.documentElement)
+            .getPropertyValue("--lime")
+            .trim() || "#c6f84e";
+        return lime;
+      }
+
+      function buildBrownNoise(audioCtx) {
+        const bufferSize = 10 * audioCtx.sampleRate;
+        const buf = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const out = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const w = Math.random() * 2 - 1;
+          out[i] = (last + 0.02 * w) / 1.02;
+          last = out[i];
+          out[i] *= 3.5;
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        return src;
+      }
+
+      function start() {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+        noise1 = buildBrownNoise(ctx);
+        noise2 = buildBrownNoise(ctx);
+
+        lpf1Node = ctx.createBiquadFilter();
+        lpf1Node.type = "lowpass";
+        lpf1Node.frequency.value = parseFloat(
+          document.getElementById("lpf1").value
+        );
+
+        lpf2Node = ctx.createBiquadFilter();
+        lpf2Node.type = "lowpass";
+        lpf2Node.frequency.value = parseFloat(
+          document.getElementById("lpf2").value
+        );
+
+        modGain = ctx.createGain();
+        modGain.gain.value = 400;
+
+        rhpfNode = ctx.createBiquadFilter();
+        rhpfNode.type = "highpass";
+        rhpfNode.frequency.value = parseFloat(
+          document.getElementById("rhpfFreq").value
+        );
+        rhpfNode.Q.value = parseFloat(document.getElementById("qParam").value);
+
+        outGain = ctx.createGain();
+        outGain.gain.value = 0.1;
+
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+
+        noise1.connect(lpf1Node);
+        lpf1Node.connect(rhpfNode);
+
+        noise2.connect(lpf2Node);
+        lpf2Node.connect(modGain);
+        modGain.connect(rhpfNode.frequency);
+
+        rhpfNode.connect(outGain);
+        outGain.connect(analyser);
+        analyser.connect(ctx.destination);
+
+        noise1.start();
+        noise2.start();
+
+        drawScope();
+      }
+
+      function stop() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ctx) {
+          ctx.close();
+          ctx = null;
+        }
+        noise1 =
+          noise2 =
+          lpf1Node =
+          lpf2Node =
+          rhpfNode =
+          modGain =
+          outGain =
+          analyser =
+            null;
+        clearScope();
+      }
+
+      function toggle() {
+        playing = !playing;
+        const icon = document.getElementById("playIcon");
+        const statusEl = document.getElementById("status");
+        if (playing) {
+          start();
+          icon.innerHTML =
+            '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
+          statusEl.textContent = "Playing";
+        } else {
+          stop();
+          icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+          statusEl.textContent = "Paused";
+        }
+      }
+
+      function updateLpf1(v) {
+        document.getElementById("lpf1Val").textContent = v + " Hz";
+        if (lpf1Node) lpf1Node.frequency.value = parseFloat(v);
+      }
+      function updateLpf2(v) {
+        document.getElementById("lpf2Val").textContent = v + " Hz";
+        if (lpf2Node) lpf2Node.frequency.value = parseFloat(v);
+      }
+      function updateRhpf(v) {
+        document.getElementById("rhpfVal").textContent = v + " Hz";
+        if (rhpfNode) rhpfNode.frequency.value = parseFloat(v);
+      }
+      function updateQ(v) {
+        document.getElementById("qVal").textContent = parseFloat(v).toFixed(1);
+        if (rhpfNode) rhpfNode.Q.value = parseFloat(v);
+      }
+
+      function drawScope() {
+        const canvas = document.getElementById("scope");
+        const cctx = canvas.getContext("2d");
+        const H_BASE = 96;
+        const W = canvas.offsetWidth * window.devicePixelRatio || 600;
+        const H = H_BASE * window.devicePixelRatio || H_BASE;
+        canvas.width = W;
+        canvas.height = H;
+
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+
+        function loop() {
+          rafId = requestAnimationFrame(loop);
+          analyser.getByteTimeDomainData(buf);
+          cctx.clearRect(0, 0, W, H);
+          cctx.beginPath();
+          cctx.strokeStyle = scopeStrokeColor();
+          cctx.lineWidth = 1.5 * (window.devicePixelRatio || 1);
+          const step = W / buf.length;
+          for (let i = 0; i < buf.length; i++) {
+            const x = i * step;
+            const y = (buf[i] / 128.0) * (H / 2);
+            i === 0 ? cctx.moveTo(x, y) : cctx.lineTo(x, y);
+          }
+          cctx.stroke();
+        }
+        loop();
+      }
+
+      function clearScope() {
+        const canvas = document.getElementById("scope");
+        const cctx = canvas.getContext("2d");
+        cctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    </script>
+  </body>
+</html>
